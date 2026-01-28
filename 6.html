@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Nexus Configuration</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #FAFAFA; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        /* 隐藏滚动条 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 开关样式 */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #000;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #000;
+        }
+
+        /* 玻璃拟态与阴影 */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+        
+        /* 右侧面板的 Sticky 效果 */
+        .sticky-sidebar {
+            position: sticky;
+            top: 2rem;
+            height: calc(100vh - 4rem);
+        }
+
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col text-gray-900 selection:bg-black selection:text-white" x-data="configApp()">
+
+    <!-- 顶部导航 -->
+    <header class="h-16 px-8 flex items-center justify-between bg-white border-b border-gray-200 z-50 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-6 h-6 bg-black rounded flex items-center justify-center">
+                <div class="w-2 h-2 bg-white rounded-full"></div>
+            </div>
+            <h1 class="font-bold tracking-tight text-lg">Nexus Config</h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="text-xs font-mono text-gray-400">v2.4.0-beta</span>
+            <button class="bg-black text-white px-4 py-2 text-xs font-bold rounded hover:bg-gray-800 transition-colors">Apply Changes</button>
+        </div>
+    </header>
+
+    <!-- 主布局：左右分栏 -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- 左侧：Active Configurations (可滚动) -->
+        <main class="w-[65%] h-full overflow-y-auto p-8 space-y-10 scroll-smooth">
+            
+            <!-- SECTION 1: Model Providers -->
+            <section>
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-sm font-bold text-gray-900 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                        MODEL PROVIDERS
+                    </h2>
+                    <span class="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full" x-text="activeProviders.length + ' Active'"></span>
+                </div>
+
+                <div class="space-y-4">
+                    <template x-for="provider in activeProviders" :key="provider.id">
+                        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden group transition-all hover:border-gray-300">
+                            <!-- Header -->
+                            <div @click="provider.expanded = !provider.expanded" class="px-6 py-5 flex items-center justify-between cursor-pointer bg-white z-10 relative">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-10 h-10 bg-gray-50 border border-gray-100 rounded-lg flex items-center justify-center text-lg font-bold" x-text="provider.name[0]"></div>
+                                    <div>
+                                        <h3 class="font-bold text-sm" x-text="provider.name"></h3>
+                                        <div class="flex gap-2 text-[10px] text-gray-500 mt-1 font-mono">
+                                            <span x-show="provider.type === 'remote'" class="text-blue-600 bg-blue-50 px-1 rounded">API</span>
+                                            <span x-show="provider.type === 'local'" class="text-green-600 bg-green-50 px-1 rounded">LOCAL</span>
+                                            <span x-text="provider.baseUrl"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-4">
+                                    <!-- 状态指示灯 -->
+                                    <div class="flex items-center gap-1.5 px-2 py-1 bg-gray-50 rounded-md border border-gray-100">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
+                                        <span class="text-[10px] font-medium text-gray-600">Connected</span>
+                                    </div>
+                                    <svg class="w-4 h-4 text-gray-400 transition-transform duration-300" :class="provider.expanded ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                </div>
+                            </div>
+
+                            <!-- Expanded Config -->
+                            <div x-show="provider.expanded" x-collapse class="border-t border-gray-100 bg-gray-50/50 p-6">
+                                <div class="grid grid-cols-12 gap-6">
+                                    <!-- Config Form -->
+                                    <div class="col-span-5 space-y-4">
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">API Key</label>
+                                            <input type="password" value="sk-wk29.................." class="w-full bg-white border border-gray-200 rounded px-3 py-2 text-xs mono focus:ring-1 focus:ring-black focus:border-black outline-none">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Base URL</label>
+                                            <input type="text" x-model="provider.baseUrl" class="w-full bg-white border border-gray-200 rounded px-3 py-2 text-xs mono focus:ring-1 focus:ring-black focus:border-black outline-none">
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Models List -->
+                                    <div class="col-span-7 bg-white border border-gray-200 rounded-lg overflow-hidden">
+                                        <div class="px-3 py-2 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
+                                            <span class="text-[10px] font-bold text-gray-500 uppercase">Available Models</span>
+                                            <button class="text-[10px] underline hover:text-black">Sync</button>
+                                        </div>
+                                        <div class="divide-y divide-gray-100 max-h-40 overflow-y-auto">
+                                            <template x-for="model in provider.models">
+                                                <div class="px-3 py-2 flex items-center justify-between hover:bg-gray-50">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="text-[9px] px-1 py-0.5 rounded border font-bold" 
+                                                              :class="model.type === 'embed' ? 'bg-purple-50 text-purple-600 border-purple-100' : 'bg-blue-50 text-blue-600 border-blue-100'"
+                                                              x-text="model.type === 'embed' ? 'EMBED' : 'LLM'"></span>
+                                                        <span class="text-xs font-mono text-gray-700" x-text="model.id"></span>
+                                                    </div>
+                                                    <!-- Toggle Switch -->
+                                                    <div class="relative inline-block w-6 h-3 align-middle select-none">
+                                                        <input type="checkbox" :id="model.id" class="toggle-checkbox absolute block w-3 h-3 rounded-full bg-white border border-gray-300 appearance-none cursor-pointer" checked/>
+                                                        <label :for="model.id" class="toggle-label block overflow-hidden h-3 rounded-full bg-gray-200 cursor-pointer"></label>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </section>
+
+            <!-- SECTION 2: MCP Servers (New Feature) -->
+            <section>
+                <div class="flex items-center justify-between mb-6 pt-6 border-t border-gray-200">
+                    <h2 class="text-sm font-bold text-gray-900 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        MCP SERVERS
+                    </h2>
+                    <div class="flex gap-2">
+                         <span class="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full" x-text="activeMCP.length + ' Running'"></span>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <template x-for="mcp in activeMCP" :key="mcp.id">
+                        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden hover:border-black/30 transition-colors">
+                            <!-- MCP Header -->
+                            <div @click="mcp.expanded = !mcp.expanded" class="px-6 py-5 flex items-center justify-between cursor-pointer bg-white relative">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-10 h-10 bg-gray-900 text-white rounded-lg flex items-center justify-center text-lg font-bold">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-sm" x-text="mcp.name"></h3>
+                                        <div class="flex gap-2 text-[10px] text-gray-500 mt-1 font-mono">
+                                            <span class="bg-gray-100 px-1 rounded text-gray-600">STDIO</span>
+                                            <span x-text="mcp.command" class="truncate max-w-[200px]"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-4">
+                                    <div class="flex items-center gap-1.5 px-2 py-1 bg-yellow-50 rounded-md border border-yellow-100">
+                                        <span class="text-[10px] font-medium text-yellow-700" x-text="mcp.toolCount + ' Tools'"></span>
+                                    </div>
+                                    <svg class="w-4 h-4 text-gray-400 transition-transform duration-300" :class="mcp.expanded ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                </div>
+                            </div>
+
+                            <!-- MCP Detail Config -->
+                            <div x-show="mcp.expanded" x-collapse class="border-t border-gray-100 bg-gray-50/50 p-6">
+                                <div class="space-y-4">
+                                    <!-- Command Line Args -->
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Command & Args</label>
+                                        <div class="flex rounded border border-gray-200 bg-white overflow-hidden">
+                                            <span class="px-3 py-2 bg-gray-50 border-r border-gray-200 text-xs text-gray-500 font-mono select-none">$</span>
+                                            <input type="text" x-model="mcp.command" class="w-full px-3 py-2 text-xs mono focus:outline-none text-gray-700">
+                                        </div>
+                                    </div>
+
+                                    <!-- Env Variables -->
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Environment Variables</label>
+                                        <div class="bg-white border border-gray-200 rounded p-2 space-y-2">
+                                            <template x-for="(val, key) in mcp.env">
+                                                <div class="flex gap-2 items-center">
+                                                    <input type="text" :value="key" class="w-1/3 bg-gray-50 border border-gray-200 rounded px-2 py-1 text-[10px] mono text-gray-600" placeholder="KEY">
+                                                    <span class="text-gray-300">=</span>
+                                                    <input type="password" :value="val" class="flex-1 bg-white border border-gray-200 rounded px-2 py-1 text-[10px] mono text-gray-800" placeholder="VALUE">
+                                                </div>
+                                            </template>
+                                            <button class="text-[10px] text-gray-400 hover:text-black font-medium flex items-center gap-1 mt-1">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                                                Add Variable
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Capabilities / Tools -->
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-2">Exposed Tools</label>
+                                        <div class="flex flex-wrap gap-2">
+                                            <template x-for="tool in mcp.tools">
+                                                <div class="group flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-full hover:border-black transition-colors cursor-default">
+                                                    <div class="w-1.5 h-1.5 rounded-full bg-black"></div>
+                                                    <span class="text-xs font-medium text-gray-700" x-text="tool"></span>
+                                                    <!-- Tooltip logic could go here -->
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </section>
+        </main>
+
+        <!-- 右侧：Library & Discovery (Sticky Sidebar) -->
+        <aside class="w-[35%] h-full bg-white border-l border-gray-200 flex flex-col z-20 shadow-xl shadow-gray-200/50">
+            <!-- Tabs -->
+            <div class="flex border-b border-gray-200 bg-white">
+                <button @click="activeTab = 'providers'" class="flex-1 py-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors" 
+                        :class="activeTab === 'providers' ? 'border-black text-black' : 'border-transparent text-gray-400 hover:text-gray-600'">
+                    Model Providers
+                </button>
+                <button @click="activeTab = 'mcp'" class="flex-1 py-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors"
+                        :class="activeTab === 'mcp' ? 'border-black text-black' : 'border-transparent text-gray-400 hover:text-gray-600'">
+                    MCP Marketplace
+                </button>
+            </div>
+
+            <!-- Search -->
+            <div class="p-4 border-b border-gray-100 bg-gray-50/50">
+                <div class="relative">
+                    <svg class="absolute left-3 top-2.5 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <input type="text" placeholder="Filter available items..." class="w-full bg-white border border-gray-200 rounded-lg pl-9 pr-4 py-2 text-sm focus:border-black focus:ring-0 outline-none transition-colors">
+                </div>
+            </div>
+
+            <!-- List Content -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#FBFBFB]">
+                
+                <!-- Tab: Providers -->
+                <div x-show="activeTab === 'providers'" x-transition.opacity>
+                    <template x-for="item in availableProviders">
+                        <div class="bg-white p-4 rounded-lg border border-gray-200 hover:border-black/50 transition-all group cursor-pointer flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded bg-gray-100 flex items-center justify-center text-xs font-bold" x-text="item.name[0]"></div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-gray-900" x-text="item.name"></h4>
+                                    <p class="text-[10px] text-gray-500" x-text="item.desc"></p>
+                                </div>
+                            </div>
+                            <button class="w-6 h-6 rounded-full border border-gray-300 flex items-center justify-center text-gray-400 hover:bg-black hover:text-white hover:border-black transition-all">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Tab: MCP Tools -->
+                <div x-show="activeTab === 'mcp'" x-transition.opacity>
+                    <template x-for="tool in availableMCP">
+                        <div class="bg-white p-4 rounded-lg border border-gray-200 hover:border-black/50 transition-all group cursor-pointer">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex items-center gap-2">
+                                    <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"></path></svg>
+                                    <h4 class="text-sm font-bold text-gray-900" x-text="tool.name"></h4>
+                                </div>
+                                <span class="text-[9px] uppercase font-bold text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">Official</span>
+                            </div>
+                            <p class="text-[11px] text-gray-500 leading-relaxed mb-3" x-text="tool.desc"></p>
+                            <button class="w-full py-1.5 text-xs font-bold border border-gray-200 rounded hover:bg-black hover:text-white transition-colors">Install</button>
+                        </div>
+                    </template>
+                </div>
+
+            </div>
+        </aside>
+
+    </div>
+
+    <script>
+        function configApp() {
+            return {
+                activeTab: 'providers', // 'providers' | 'mcp'
+                
+                // Active Model Providers
+                activeProviders: [
+                    {
+                        id: 'p1', name: 'OpenAI', type: 'remote', baseUrl: 'https://api.openai.com/v1', expanded: true,
+                        models: [
+                            { id: 'gpt-4-turbo', type: 'llm' },
+                            { id: 'text-embedding-3-small', type: 'embed' },
+                            { id: 'gpt-3.5-turbo', type: 'llm' }
+                        ]
+                    },
+                    {
+                        id: 'p2', name: 'Ollama', type: 'local', baseUrl: 'http://localhost:11434', expanded: false,
+                        models: [
+                            { id: 'llama3:8b', type: 'llm' },
+                            { id: 'nomic-embed-text', type: 'embed' }
+                        ]
+                    }
+                ],
+
+                // Active MCP Servers
+                activeMCP: [
+                    {
+                        id: 'm1', name: 'Filesystem', expanded: true, toolCount: 4,
+                        command: 'npx -y @modelcontextprotocol/server-filesystem',
+                        env: { 'ALLOWED_DIRS': '/Users/dev/project' },
+                        tools: ['read_file', 'write_file', 'list_dir', 'search_files']
+                    },
+                    {
+                        id: 'm2', name: 'GitHub', expanded: false, toolCount: 6,
+                        command: 'docker run -i --rm mcp/github',
+                        env: { 'GITHUB_TOKEN': 'ghp_xxxx' },
+                        tools: ['get_issue', 'create_pr', 'search_code']
+                    }
+                ],
+
+                // Right Panel Data
+                availableProviders: [
+                    { name: 'Anthropic', desc: 'Claude models family.' },
+                    { name: 'Mistral AI', desc: 'Open weight models via API.' },
+                    { name: 'Google Gemini', desc: 'Multimodal generative AI.' },
+                    { name: 'Groq', desc: 'LPU Inference Engine.' }
+                ],
+                availableMCP: [
+                    { name: 'PostgreSQL', desc: 'Read and write capability for Postgres databases. Includes schema inspection.' },
+                    { name: 'Slack', desc: 'Send messages and read channel history via MCP.' },
+                    { name: 'Brave Search', desc: 'Web search capability for the model context.' },
+                    { name: 'Linear', desc: 'Manage issues and projects directly.' }
+                ]
+            }
+        }
+    </script>
+</body>
+</html>

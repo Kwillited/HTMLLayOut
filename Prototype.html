@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nebula RAG - 星系知识库</title>
+    <style>
+        :root {
+            --bg-deep: #0f1115;
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --accent: #00f2ff; /* 赛博青 */
+            --accent-glow: rgba(0, 242, 255, 0.4);
+            --text-main: #ffffff;
+            --text-mute: #8b9bb4;
+            --font-std: 'Inter', -apple-system, sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+
+        body {
+            background-color: var(--bg-deep);
+            /* 深空背景 */
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(76, 29, 149, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 85% 30%, rgba(0, 242, 255, 0.08) 0%, transparent 50%);
+            color: var(--text-main);
+            font-family: var(--font-std);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            perspective: 1000px;
+        }
+
+        /* --- 顶部微型导航 --- */
+        .top-bar {
+            position: fixed;
+            top: 20px;
+            left: 30px;
+            right: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .logo {
+            font-weight: 700;
+            letter-spacing: 1px;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .logo span {
+            width: 12px; height: 12px; background: var(--accent);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--accent);
+        }
+
+        .history-trigger {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .history-trigger:hover { background: rgba(255,255,255,0.15); }
+
+        /* --- 核心舞台区 --- */
+        .stage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 1. 搜索/输入态 */
+        .search-container {
+            position: absolute;
+            width: 600px;
+            max-width: 90%;
+            z-index: 10;
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .search-container.active {
+            transform: translateY(-280px) scale(0.9);
+            opacity: 0.5;
+            pointer-events: none; /* 提问后让位 */
+        }
+
+        .input-box {
+            background: rgba(20, 22, 28, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 24px;
+            padding: 20px 25px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            transition: 0.3s;
+        }
+
+        .input-box:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.15);
+            transform: scale(1.02);
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 1.1rem;
+            flex: 1;
+            margin-right: 15px;
+        }
+
+        .action-btn {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            width: 40px; height: 40px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex; align-items: center; justify-content: center;
+            transition: 0.3s;
+        }
+        .action-btn:hover { transform: rotate(90deg); background: #fff; }
+
+        /* 2. 结果星系 (Galaxy Result) */
+        .galaxy-view {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s ease;
+        }
+
+        .galaxy-view.visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        /* 中心恒星 (AI Answer) */
+        .sun-node {
+            width: 420px;
+            min-height: 200px;
+            background: rgba(30, 34, 42, 0.95);
+            backdrop-filter: blur(30px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 24px;
+            padding: 30px;
+            position: relative;
+            z-index: 5;
+            box-shadow: 0 0 60px rgba(0,0,0,0.5);
+            transform: scale(0.8);
+            opacity: 0;
+            transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .galaxy-view.visible .sun-node {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .sun-node h3 {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--accent);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sun-content {
+            font-size: 1rem;
+            line-height: 1.7;
+            color: #eee;
+        }
+
+        /* 环绕行星 (Knowledge Sources) */
+        .orbit-container {
+            position: absolute;
+            width: 800px; /* 轨道直径 */
+            height: 800px;
+            border-radius: 50%;
+            border: 1px dashed rgba(255,255,255,0.05); /* 视觉上的轨道线 */
+            pointer-events: none;
+            animation: rotateOrbit 120s linear infinite;
+        }
+
+        @keyframes rotateOrbit {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .planet-node {
+            position: absolute;
+            /* 居中定位点 */
+            left: 50%; 
+            top: 50%;
+            /* 初始位置由JS计算 */
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(50, 50, 60, 0.8);
+            border: 1px solid rgba(255,255,255,0.2);
+            cursor: pointer;
+            pointer-events: auto; /* 让它可点击，即使父级不可点击 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            transition: all 0.4s ease;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            /* 反向旋转以保持图标直立 */
+            animation: counterRotate 120s linear infinite;
+        }
+
+        @keyframes counterRotate {
+            from { transform: translate(-50%, -50%) rotate(0deg); }
+            to { transform: translate(-50%, -50%) rotate(-360deg); }
+        }
+
+        .planet-node:hover {
+            background: var(--accent);
+            color: #000;
+            transform: translate(-50%, -50%) scale(1.2);
+            box-shadow: 0 0 30px var(--accent-glow);
+            z-index: 10;
+        }
+
+        /* 行星点击后的展开详情 */
+        .planet-detail {
+            position: absolute;
+            top: 120%; /* 在行星下方 */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 250px;
+            background: #fff;
+            color: #111;
+            padding: 15px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: 0.3s;
+            pointer-events: none;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        .planet-detail::before {
+            content: '';
+            position: absolute; top: -6px; left: 50%; margin-left: -6px;
+            border-width: 6px; border-style: solid;
+            border-color: transparent transparent #fff transparent;
+        }
+
+        .planet-node.active .planet-detail {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(-50%) translateY(10px);
+        }
+
+        /* 连接线 (SVG) */
+        .connections {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        .connection-line {
+            stroke: var(--accent);
+            stroke-width: 1;
+            stroke-dasharray: 10;
+            opacity: 0.3;
+            animation: dash 30s linear infinite;
+        }
+
+        @keyframes dash {
+            to { stroke-dashoffset: 1000; }
+        }
+
+        /* 底部工具栏 */
+        .bottom-controls {
+            position: absolute;
+            bottom: 30px;
+            display: flex;
+            gap: 20px;
+            opacity: 0;
+            transition: 0.5s;
+        }
+        .galaxy-view.visible ~ .bottom-controls { opacity: 1; }
+
+        .control-btn {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.2);
+            color: var(--text-mute);
+            padding: 10px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .control-btn:hover { border-color: var(--text-main); color: var(--text-main); }
+
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="logo"><span></span>NEBULA</div>
+        <div class="history-trigger">历史记录</div>
+    </div>
+
+    <div class="stage">
+        <!-- SVG 画布用于画连接线 -->
+        <svg class="connections" id="svgCanvas"></svg>
+
+        <!-- 1. 搜索框 (初始状态) -->
+        <div class="search-container" id="searchContainer">
+            <div class="input-box">
+                <input type="text" id="qInput" placeholder="输入问题，探索知识星系..." autocomplete="off">
+                <button class="action-btn" id="askBtn">></button>
+            </div>
+        </div>
+
+        <!-- 2. 星系视图 (结果状态) -->
+        <div class="galaxy-view" id="galaxyView">
+            <!-- 轨道层 -->
+            <div class="orbit-container" id="orbitContainer">
+                <!-- 行星 (Source Nodes) 将由 JS 动态生成 -->
+            </div>
+
+            <!-- 核心层 (Answer) -->
+            <div class="sun-node">
+                <h3><span style="font-size:1.2em">✦</span> AI Synthesis</h3>
+                <div class="sun-content" id="aiAnswer">
+                    <!-- AI 回答文字 -->
+                </div>
+            </div>
+        </div>
+        
+        <div class="bottom-controls">
+            <button class="control-btn" onclick="resetGalaxy()">新的探索</button>
+            <button class="control-btn">导出报告</button>
+        </div>
+    </div>
+
+    <script>
+        const qInput = document.getElementById('qInput');
+        const askBtn = document.getElementById('askBtn');
+        const searchContainer = document.getElementById('searchContainer');
+        const galaxyView = document.getElementById('galaxyView');
+        const aiAnswer = document.getElementById('aiAnswer');
+        const orbitContainer = document.getElementById('orbitContainer');
+        const svgCanvas = document.getElementById('svgCanvas');
+
+        // 模拟知识库数据
+        const mockSources = [
+            { type: "PDF", icon: "📄", title: "2024技术架构白皮书.pdf", content: "第3章：核心架构采用了微服务设计，利用Kubernetes进行容器编排，确保了系统的高可用性..." },
+            { type: "DOC", icon: "📝", title: "API 接口文档 v1.2", content: "User/Login 接口需要包含 JWT Token，超时时间设定为 3600 秒..." },
+            { type: "WEB", icon: "🌐", title: "内部 Wiki: 部署流程", content: "生产环境部署必须经过 Staging 环境测试，且需要两名以上管理员审核..." },
+            { type: "SLACK", icon: "💬", title: "DevOps 频道记录", content: "关于上次服务器宕机的原因，确认为数据库连接池耗尽，建议增加 MaxPoolSize..." }
+        ];
+
+        // 核心交互逻辑
+        askBtn.addEventListener('click', startExploration);
+        qInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') startExploration() });
+
+        function startExploration() {
+            const query = qInput.value.trim();
+            if (!query) return;
+
+            // 1. 界面状态切换
+            searchContainer.classList.add('active');
+            
+            // 模拟加载延迟 (生成星系的过程)
+            setTimeout(() => {
+                renderGalaxy(query);
+            }, 600);
+        }
+
+        function renderGalaxy(query) {
+            // 设置 AI 回答内容 (模拟打字机效果)
+            const answerText = `基于对知识库的深度检索，关于 "${query}" 的分析如下：\n\n我们的系统确实在架构上具有高可用性，这主要依赖于 Kubernetes 的编排能力。同时，部署流程有着严格的审核机制。\n\n然而，需要注意的是数据库连接池的配置，这也是近期系统稳定性的关键优化点。`;
+            typeWriter(aiAnswer, answerText);
+
+            // 显示星系视图
+            galaxyView.classList.add('visible');
+
+            // 生成环绕的行星 (来源)
+            generatePlanets();
+        }
+
+        function generatePlanets() {
+            orbitContainer.innerHTML = ''; // 清空旧的
+            svgCanvas.innerHTML = ''; // 清空连线
+
+            const radius = 300; // 轨道半径 (注意：CSS中容器宽800，半径是400，这里让行星稍靠内一点)
+            const count = mockSources.length;
+
+            mockSources.forEach((source, index) => {
+                // 计算角度：均匀分布在圆周上
+                const angle = (index / count) * 2 * Math.PI; 
+                // 计算坐标 (相对于 orbitContainer 中心)
+                // orbitContainer 宽高 800，中心是 400, 400
+                // 但因为 orbitContainer 在旋转，我们直接设定 left/top 偏移量即可
+                
+                // 为了简单起见，我们直接用 absolute 定位在静态位置，让父容器旋转
+                // x = r * cos(a), y = r * sin(a)
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+
+                const planet = document.createElement('div');
+                planet.className = 'planet-node';
+                planet.innerHTML = `${source.icon}
+                    <div class="planet-detail">
+                        <strong>${source.title}</strong><br>
+                        <div style="margin-top:5px; color:#666; line-height:1.4">${source.content}</div>
+                    </div>
+                `;
+                
+                // 设置位置: center + offset
+                planet.style.transform = `translate(${x}px, ${y}px)`; 
+                // 注意：这里有个 CSS 技巧，我们在 CSS 里设定了 planet-node 居中 (left:50%, top:50%)
+                // 然后通过 margin 或 translate 来偏移。
+                // 更好的方式：直接修改 style left/top
+                planet.style.left = (400 + x) + 'px';
+                planet.style.top = (400 + y) + 'px';
+                planet.style.transform = 'translate(-50%, -50%)'; // 修正自身中心点
+
+                // 点击事件：切换详情显示
+                planet.addEventListener('click', (e) => {
+                    e.stopPropagation(); // 防止冒泡
+                    // 关闭其他
+                    document.querySelectorAll('.planet-node').forEach(p => p.classList.remove('active'));
+                    planet.classList.toggle('active');
+                });
+
+                orbitContainer.appendChild(planet);
+
+                // 绘制连接线 (从中心到行星)
+                // 注意：由于父容器旋转，画静态线比较麻烦。这里为了视觉效果，我们只画简单的静态射线，或者
+                // 实际上因为 orbitContainer 在转，线如果在外面画，位置会对不上。
+                // 简化方案：不画复杂的动态 SVG 线，而是依靠布局暗示关系。
+                // 或者：如果非要画线，线也得放在 orbitContainer 里一起转。
+                
+                const line = document.createElement('div');
+                line.style.position = 'absolute';
+                line.style.left = '50%';
+                line.style.top = '50%';
+                line.style.width = radius + 'px';
+                line.style.height = '1px';
+                line.style.background = 'linear-gradient(90deg, rgba(0,242,255,0.5), transparent)';
+                line.style.transformOrigin = '0 0';
+                line.style.transform = `rotate(${angle * 180 / Math.PI}deg)`;
+                line.style.zIndex = -1;
+                orbitContainer.appendChild(line);
+            });
+        }
+
+        // 打字机效果工具函数
+        function typeWriter(element, text) {
+            element.innerHTML = '';
+            let i = 0;
+            const speed = 30; 
+            function type() {
+                if (i < text.length) {
+                    element.innerHTML += text.charAt(i) === '\n' ? '<br>' : text.charAt(i);
+                    i++;
+                    setTimeout(type, speed);
+                }
+            }
+            type();
+        }
+
+        // 重置/开始新对话
+        function resetGalaxy() {
+            galaxyView.classList.remove('visible');
+            searchContainer.classList.remove('active');
+            qInput.value = '';
+            setTimeout(() => {
+                aiAnswer.innerHTML = '';
+                orbitContainer.innerHTML = '';
+                qInput.focus();
+            }, 800);
+        }
+
+        // 点击空白处关闭行星详情
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.planet-node')) {
+                document.querySelectorAll('.planet-node').forEach(p => p.classList.remove('active'));
+            }
+        });
+
+    </script>
+</body>
+</html>
