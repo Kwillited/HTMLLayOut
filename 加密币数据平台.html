@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradePro - Crypto & Stock Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            400: '#34d399',
+                            500: '#10b981', // 主色调
+                            600: '#059669',
+                        },
+                        trade: {
+                            up: '#10b981',   // 涨 (绿)
+                            down: '#ef4444', // 跌 (红)
+                        },
+                        dark: {
+                            bg: '#0B1120',   // 更深邃的背景
+                            card: '#151e32', // 卡片背景
+                            border: '#2a3655',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* 价格跳动动画 */
+        @keyframes flashGreen { 0% { color: #10b981; } 100% { color: inherit; } }
+        @keyframes flashRed { 0% { color: #ef4444; } 100% { color: inherit; } }
+        .flash-up { animation: flashGreen 1s ease-out; }
+        .flash-down { animation: flashRed 1s ease-out; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 dark:bg-dark-bg dark:text-gray-100 transition-colors duration-300 overflow-hidden h-screen flex">
+
+    <!-- Left Sidebar (Navigation) -->
+    <aside class="w-20 flex flex-col items-center py-8 border-r border-gray-200 dark:border-dark-border bg-white dark:bg-dark-card z-20 flex-shrink-0 hidden sm:flex">
+        <!-- Logo -->
+        <div class="mb-10 p-3 rounded-xl bg-primary-500 text-white shadow-lg shadow-primary-500/30 cursor-pointer hover:rotate-12 transition">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+        </div>
+
+        <!-- Nav Icons -->
+        <div class="flex flex-col gap-8 w-full items-center">
+            <!-- Dashboard -->
+            <button class="p-2 text-primary-500 relative group">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                <div class="absolute right-0 top-0 w-1.5 h-1.5 bg-primary-500 rounded-full"></div>
+                <span class="absolute left-14 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">概览</span>
+            </button>
+            <!-- Wallet -->
+            <button class="p-2 text-gray-400 hover:text-primary-500 dark:hover:text-primary-400 transition group relative">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                <span class="absolute left-14 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">钱包</span>
+            </button>
+            <!-- Market -->
+            <button class="p-2 text-gray-400 hover:text-primary-500 dark:hover:text-primary-400 transition group relative">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                <span class="absolute left-14 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">市场</span>
+            </button>
+            <!-- Exchange -->
+            <button class="p-2 text-gray-400 hover:text-primary-500 dark:hover:text-primary-400 transition group relative">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                <span class="absolute left-14 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">交易</span>
+            </button>
+        </div>
+
+        <!-- Bottom Actions -->
+        <div class="mt-auto flex flex-col gap-6 items-center">
+            <button onclick="toggleDarkMode()" class="p-2 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-yellow-300 hover:scale-110 transition">
+                <svg id="sun-icon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <svg id="moon-icon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+            <div class="relative group cursor-pointer">
+                <img src="https://i.pravatar.cc/150?img=11" class="w-10 h-10 rounded-full border-2 border-white dark:border-gray-600 shadow-md" alt="User">
+                <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-gray-800 rounded-full"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col overflow-hidden relative bg-gray-50 dark:bg-dark-bg">
+        <!-- Header -->
+        <header class="px-8 py-6 flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-4">
+                <div class="flex flex-col">
+                    <h1 class="text-2xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                        Market Overview
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400">LIVE</span>
+                    </h1>
+                    <span class="text-xs text-gray-400">Welcome back, Trader Alex</span>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <button class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition">Withdraw</button>
+                <button class="px-6 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-full font-medium shadow-lg shadow-primary-500/30 transition text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    Deposit Funds
+                </button>
+            </div>
+        </header>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 overflow-y-auto no-scrollbar px-8 pb-8">
+            
+            <!-- Top Cards (Market Ticker) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+                <!-- Card 1: Total Balance -->
+                <div class="bg-white dark:bg-dark-card p-5 rounded-3xl shadow-sm border border-gray-100 dark:border-dark-border group cursor-pointer">
+                    <div class="flex flex-col h-full justify-between">
+                        <div class="mb-4 text-gray-400 flex justify-between">
+                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                             <svg class="w-4 h-4 opacity-0 group-hover:opacity-100 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Total Balance</p>
+                            <h3 class="text-2xl font-bold text-gray-800 dark:text-white flex items-end gap-2">
+                                $42,593.00
+                                <span class="text-xs text-green-500 mb-1">+2.4%</span>
+                            </h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2 (BTC - Highlighted) -->
+                <div class="bg-gradient-to-br from-gray-900 to-black dark:from-primary-600 dark:to-primary-800 p-5 rounded-3xl shadow-lg shadow-gray-500/20 dark:shadow-primary-500/20 text-white transform scale-105 origin-center relative z-10 overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-24 h-24 bg-white opacity-10 rounded-full blur-xl"></div>
+                    <div class="flex flex-col h-full justify-between relative">
+                        <div class="mb-4 flex justify-between items-start">
+                            <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+                                <span class="font-bold text-lg">₿</span>
+                            </div>
+                            <span class="live-price-btc text-lg font-bold transition-colors duration-300">$98,420</span>
+                        </div>
+                        <div>
+                            <p class="text-sm opacity-80">Bitcoin</p>
+                            <div class="flex justify-between items-end">
+                                <h3 class="text-xl font-bold">BTC/USD</h3>
+                                <span class="text-sm text-green-300 bg-green-500/20 px-2 py-0.5 rounded">+5.2%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 3 (ETH) -->
+                <div class="bg-white dark:bg-dark-card p-5 rounded-3xl shadow-sm border border-gray-100 dark:border-dark-border">
+                    <div class="flex flex-col h-full justify-between">
+                        <div class="mb-4 flex justify-between items-start">
+                            <div class="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full flex items-center justify-center">
+                                <svg class="w-6 h-6" viewBox="0 0 32 32" fill="currentColor"><path d="M16 32C7.163 32 0 24.837 0 16S7.163 0 16 0s16 7.163 16 16-7.163 16-16 16zm7.994-15.781L16.498 4 9 16.22l7.498 4.353 7.496-4.354zM24 17.616l-7.502 4.351L9 17.617l7.498 10.378L24 17.616z"/></svg>
+                            </div>
+                            <span class="live-price-eth text-gray-800 dark:text-white font-bold transition-colors duration-300">$3,450</span>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Ethereum</p>
+                            <div class="flex justify-between items-end">
+                                <h3 class="text-xl font-bold text-gray-800 dark:text-white">ETH</h3>
+                                <span class="text-sm text-red-500">-1.2%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 4 (NVIDIA Stock) -->
+                <div class="bg-white dark:bg-dark-card p-5 rounded-3xl shadow-sm border border-gray-100 dark:border-dark-border">
+                    <div class="flex flex-col h-full justify-between">
+                        <div class="mb-4 flex justify-between items-start">
+                            <div class="w-10 h-10 bg-green-50 dark:bg-green-900/20 text-green-600 rounded-full flex items-center justify-center font-bold text-xs">
+                                NVDA
+                            </div>
+                            <span class="text-gray-800 dark:text-white font-bold">$142.50</span>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Nvidia Corp</p>
+                            <div class="flex justify-between items-end">
+                                <h3 class="text-xl font-bold text-gray-800 dark:text-white">Stock</h3>
+                                <span class="text-sm text-green-500">+0.8%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 5 (Sentiment) -->
+                <div class="bg-white dark:bg-dark-card p-5 rounded-3xl shadow-sm border border-gray-100 dark:border-dark-border relative overflow-hidden">
+                    <div class="absolute inset-0 opacity-10 dark:opacity-5 pointer-events-none">
+                         <!-- Graph BG -->
+                         <svg class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 50"><path d="M0 50 L20 30 L40 40 L60 10 L80 20 L100 0 V50 Z" fill="currentColor"/></svg>
+                    </div>
+                    <div class="flex flex-col h-full justify-between relative z-10">
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] font-bold text-gray-400 uppercase">Market<br>Sentiment</span>
+                            <div class="flex gap-1">
+                                <div class="w-1.5 h-3 bg-green-500 rounded-sm"></div>
+                                <div class="w-1.5 h-3 bg-green-500 rounded-sm"></div>
+                                <div class="w-1.5 h-3 bg-green-500/30 rounded-sm"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Fear & Greed</p>
+                            <h3 class="text-2xl font-bold text-green-500">Greed <span class="text-sm text-gray-400">(72)</span></h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Grid Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+                
+                <!-- Chart Section (Col Span 2) -->
+                <div class="lg:col-span-2 bg-white dark:bg-dark-card rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-dark-border">
+                    <div class="flex justify-between items-center mb-6">
+                        <div class="flex items-center gap-4">
+                            <h2 class="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                                <img src="https://cryptologos.cc/logos/bitcoin-btc-logo.png?v=026" class="w-6 h-6">
+                                BTC/USD
+                            </h2>
+                            <span class="text-2xl font-bold text-gray-800 dark:text-white">$98,420.50</span>
+                        </div>
+                        <div class="flex gap-2 text-xs font-semibold bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+                            <button onclick="updateChart('1H')" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-800 dark:hover:text-white transition chart-btn" id="btn-1H">1H</button>
+                            <button onclick="updateChart('1D')" class="px-3 py-1 rounded-md bg-white dark:bg-gray-700 shadow text-primary-500 transition chart-btn" id="btn-1D">1D</button>
+                            <button onclick="updateChart('1W')" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-800 dark:hover:text-white transition chart-btn" id="btn-1W">1W</button>
+                            <button onclick="updateChart('1M')" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-800 dark:hover:text-white transition chart-btn" id="btn-1M">1M</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Chart Visualization -->
+                    <div class="relative h-72 w-full group">
+                        <!-- Grid lines -->
+                        <div class="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-50">
+                            <div class="w-full h-px bg-gray-100 dark:bg-gray-800 border-dashed"></div>
+                            <div class="w-full h-px bg-gray-100 dark:bg-gray-800 border-dashed"></div>
+                            <div class="w-full h-px bg-gray-100 dark:bg-gray-800 border-dashed"></div>
+                            <div class="w-full h-px bg-gray-100 dark:bg-gray-800 border-dashed"></div>
+                            <div class="w-full h-px bg-gray-100 dark:bg-gray-800 border-dashed"></div>
+                        </div>
+                        
+                        <!-- SVG Chart -->
+                        <svg class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 400 200">
+                            <defs>
+                                <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#10b981" stop-opacity="0.2"/>
+                                    <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+                                </linearGradient>
+                            </defs>
+                            
+                            <!-- Dynamic Path -->
+                            <path id="chart-path" 
+                                  d="M0,150 C20,140 40,160 60,130 S100,100 120,110 S160,80 180,90 S220,60 250,70 S300,40 350,50 L400,30 L400,200 L0,200 Z" 
+                                  fill="url(#chartGradient)" 
+                                  class="transition-all duration-700 ease-in-out"/>
+                            
+                            <path id="chart-line"
+                                  d="M0,150 C20,140 40,160 60,130 S100,100 120,110 S160,80 180,90 S220,60 250,70 S300,40 350,50 L400,30" 
+                                  fill="none" 
+                                  stroke="#10b981" 
+                                  stroke-width="3" 
+                                  stroke-linejoin="round" 
+                                  stroke-linecap="round"
+                                  class="transition-all duration-700 ease-in-out shadow-lg drop-shadow-lg"/>
+                            
+                            <!-- Active Price Dot (Simulated) -->
+                            <circle cx="400" cy="30" r="4" fill="white" stroke="#10b981" stroke-width="2" class="animate-pulse"/>
+                        </svg>
+
+                         <!-- Tooltip Overlay (Visual only) -->
+                         <div class="absolute top-10 right-20 bg-gray-900/90 text-white px-3 py-2 rounded-lg text-xs backdrop-blur hidden group-hover:block transition animate-fade-in pointer-events-none">
+                            <p class="text-gray-400">Price</p>
+                            <p class="font-bold">$98,120.44</p>
+                         </div>
+                    </div>
+                </div>
+
+                <!-- Recent Transactions -->
+                <div class="bg-white dark:bg-dark-card rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-dark-border flex flex-col">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-lg font-bold text-gray-800 dark:text-white">Recent Activity</h2>
+                        <a href="#" class="text-xs font-bold text-primary-500 uppercase hover:underline">History</a>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto pr-1">
+                        <div class="space-y-1">
+                            <!-- Item 1 -->
+                            <div class="flex items-center justify-between py-3 border-b border-gray-50 dark:border-gray-800/50 group hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-lg px-2 transition cursor-pointer">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-700 dark:text-gray-200">Buy Bitcoin</p>
+                                        <p class="text-[10px] text-gray-400">10:42 AM</p>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-sm font-bold text-gray-800 dark:text-white">0.05 BTC</p>
+                                    <span class="text-[10px] text-red-500">-$4,920.00</span>
+                                </div>
+                            </div>
+                            <!-- Item 2 -->
+                            <div class="flex items-center justify-between py-3 border-b border-gray-50 dark:border-gray-800/50 group hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-lg px-2 transition cursor-pointer">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-700 dark:text-gray-200">Deposit USD</p>
+                                        <p class="text-[10px] text-gray-400">Yesterday</p>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-sm font-bold text-gray-800 dark:text-white">$10,000</p>
+                                    <span class="text-[10px] text-green-500">Success</span>
+                                </div>
+                            </div>
+                             <!-- Item 3 -->
+                             <div class="flex items-center justify-between py-3 border-b border-gray-50 dark:border-gray-800/50 group hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-lg px-2 transition cursor-pointer">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"></path></svg>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-700 dark:text-gray-200">Sell ETH</p>
+                                        <p class="text-[10px] text-gray-400">Nov 20</p>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-sm font-bold text-gray-800 dark:text-white">2.5 ETH</p>
+                                    <span class="text-[10px] text-green-500">+$8,125.00</span>
+                                </div>
+                            </div>
+                             <!-- Item 4 -->
+                             <div class="flex items-center justify-between py-3 group hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-lg px-2 transition cursor-pointer">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center text-purple-600">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-medium text-gray-700 dark:text-gray-200">Swap SOL</p>
+                                        <p class="text-[10px] text-gray-400">Nov 18</p>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-sm font-bold text-gray-800 dark:text-white">100 SOL</p>
+                                    <span class="text-[10px] text-gray-400">to USDC</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Watchlist / Assets (Replaced Team Members) -->
+            <div class="bg-white dark:bg-dark-card rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-dark-border">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-bold text-gray-800 dark:text-white">My Watchlist</h2>
+                    <button class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-200 text-xs font-bold rounded-xl shadow-sm hover:bg-gray-200 dark:hover:bg-gray-600 transition">+ Add Asset</button>
+                </div>
+                <div class="flex flex-wrap gap-4 sm:gap-8">
+                    <!-- Asset 1: BTC -->
+                    <div class="flex items-center gap-3 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-2xl border border-transparent hover:border-primary-500 transition cursor-pointer w-full sm:w-auto">
+                        <div class="relative">
+                            <img src="https://cryptologos.cc/logos/bitcoin-btc-logo.png?v=026" class="w-10 h-10 rounded-full">
+                            <div class="absolute -bottom-1 -right-1 bg-white dark:bg-dark-card rounded-full p-0.5">
+                                <svg class="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-gray-800 dark:text-white">Bitcoin</p>
+                            <p class="text-[10px] text-gray-400 font-mono">$98,420</p>
+                        </div>
+                        <div class="h-8 w-16 ml-2">
+                             <svg class="w-full h-full text-green-500" stroke="currentColor" fill="none" stroke-width="2"><path d="M0 20 L5 15 L10 18 L15 10 L20 12 L25 5" /></svg>
+                        </div>
+                    </div>
+                     <!-- Asset 2: ETH -->
+                     <div class="flex items-center gap-3 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-2xl border border-transparent hover:border-primary-500 transition cursor-pointer w-full sm:w-auto">
+                        <div class="relative">
+                            <img src="https://cryptologos.cc/logos/ethereum-eth-logo.png?v=026" class="w-10 h-10 rounded-full bg-white p-1">
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-gray-800 dark:text-white">Ethereum</p>
+                            <p class="text-[10px] text-gray-400 font-mono">$3,450</p>
+                        </div>
+                         <div class="h-8 w-16 ml-2">
+                             <svg class="w-full h-full text-red-500" stroke="currentColor" fill="none" stroke-width="2"><path d="M0 5 L5 10 L10 8 L15 15 L20 12 L25 20" /></svg>
+                        </div>
+                    </div>
+                     <!-- Asset 3: SOL -->
+                     <div class="flex items-center gap-3 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-2xl border border-transparent hover:border-primary-500 transition cursor-pointer w-full sm:w-auto">
+                        <div class="relative">
+                            <img src="https://cryptologos.cc/logos/solana-sol-logo.png?v=026" class="w-10 h-10 rounded-full">
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-gray-800 dark:text-white">Solana</p>
+                            <p class="text-[10px] text-gray-400 font-mono">$240.12</p>
+                        </div>
+                         <div class="h-8 w-16 ml-2">
+                             <svg class="w-full h-full text-green-500" stroke="currentColor" fill="none" stroke-width="2"><path d="M0 25 L8 20 L12 22 L25 5" /></svg>
+                        </div>
+                    </div>
+                     <!-- Asset 4: TSLA -->
+                     <div class="flex items-center gap-3 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-2xl border border-transparent hover:border-primary-500 transition cursor-pointer w-full sm:w-auto">
+                        <div class="relative flex items-center justify-center w-10 h-10 bg-red-600 text-white font-bold text-[8px] rounded-full">
+                            TSLA
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-gray-800 dark:text-white">Tesla Inc</p>
+                            <p class="text-[10px] text-gray-400 font-mono">$342.00</p>
+                        </div>
+                         <div class="h-8 w-16 ml-2">
+                             <svg class="w-full h-full text-green-500" stroke="currentColor" fill="none" stroke-width="2"><path d="M0 15 L8 15 L15 10 L25 2" /></svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Right Sidebar (Order Book & Stats) -->
+    <aside class="w-80 bg-white dark:bg-dark-card border-l border-gray-200 dark:border-dark-border overflow-y-auto hidden xl:block p-8">
+        
+        <!-- Order Book / Trending -->
+        <div class="mb-10">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-lg font-bold text-gray-800 dark:text-white">Top Movers</h2>
+                <a href="#" class="text-[10px] font-bold text-gray-400 uppercase hover:text-primary-500">View All</a>
+            </div>
+            
+            <div class="space-y-4">
+                <!-- Mover 1 -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 p-1">
+                            <img src="https://cryptologos.cc/logos/xrp-xrp-logo.png?v=026" class="w-full h-full">
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200">XRP</h4>
+                            <p class="text-xs text-gray-400">Ripple</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm font-bold text-green-500">+12.4%</div>
+                        <div class="text-[10px] text-gray-400">$1.12</div>
+                    </div>
+                </div>
+                <!-- Mover 2 -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 p-1">
+                            <img src="https://cryptologos.cc/logos/cardano-ada-logo.png?v=026" class="w-full h-full">
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200">ADA</h4>
+                            <p class="text-xs text-gray-400">Cardano</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm font-bold text-green-500">+8.2%</div>
+                        <div class="text-[10px] text-gray-400">$0.85</div>
+                    </div>
+                </div>
+                 <!-- Mover 3 -->
+                 <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 p-1">
+                            <img src="https://cryptologos.cc/logos/bnb-bnb-logo.png?v=026" class="w-full h-full">
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200">BNB</h4>
+                            <p class="text-xs text-gray-400">Binance</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm font-bold text-red-500">-1.4%</div>
+                        <div class="text-[10px] text-gray-400">$640.20</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Quick Action Button -->
+             <button class="w-full mt-6 py-3 bg-gray-900 dark:bg-gray-700 text-white rounded-xl text-sm font-bold shadow-lg hover:bg-gray-800 dark:hover:bg-gray-600 transition">
+                View Market Analysis
+            </button>
+        </div>
+
+        <!-- Portfolio Allocation (Donut Charts) -->
+        <div>
+            <h2 class="text-lg font-bold text-gray-800 dark:text-white mb-6">Asset Allocation</h2>
+            
+            <div class="space-y-4">
+                <!-- Stat 1 -->
+                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-2xl flex items-center justify-between">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-gray-800 dark:text-white">Crypto<br>Assets</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="relative w-10 h-10">
+                            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                <path class="text-gray-200 dark:text-gray-700" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"/>
+                                <path class="text-primary-500" stroke-dasharray="65, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"/>
+                            </svg>
+                            <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold dark:text-white">65%</span>
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- Stat 2 -->
+                 <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-2xl flex items-center justify-between">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-gray-800 dark:text-white">Stocks &<br>ETFs</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="relative w-10 h-10">
+                            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                <path class="text-gray-200 dark:text-gray-700" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"/>
+                                <path class="text-purple-500" stroke-dasharray="25, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"/>
+                            </svg>
+                            <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold dark:text-white">25%</span>
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- Stat 3 -->
+                 <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-2xl flex items-center justify-between">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-gray-800 dark:text-white">Fiat<br>Cash</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="relative w-10 h-10">
+                            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                <path class="text-gray-200 dark:text-gray-700" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"/>
+                                <path class="text-yellow-500" stroke-dasharray="10, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"/>
+                            </svg>
+                            <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold dark:text-white">10%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        // --- 1. Dark Mode Logic ---
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+        if (localStorage.getItem('theme') === 'light') {
+            document.documentElement.classList.remove('dark');
+        }
+
+        // --- 2. Interactive Chart Logic ---
+        const chartPaths = {
+            '1H': {
+                path: 'M0,100 L20,90 L40,110 L60,105 L80,120 L120,80 L140,85 L180,40 L220,50 L260,30 L300,45 L340,20 L380,25 L400,10 L400,200 L0,200 Z',
+                line: 'M0,100 L20,90 L40,110 L60,105 L80,120 L120,80 L140,85 L180,40 L220,50 L260,30 L300,45 L340,20 L380,25 L400,10'
+            },
+            '1D': {
+                path: 'M0,150 C20,140 40,160 60,130 S100,100 120,110 S160,80 180,90 S220,60 250,70 S300,40 350,50 L400,30 L400,200 L0,200 Z',
+                line: 'M0,150 C20,140 40,160 60,130 S100,100 120,110 S160,80 180,90 S220,60 250,70 S300,40 350,50 L400,30'
+            },
+            '1W': {
+                path: 'M0,80 L40,90 L80,70 L120,100 L160,140 L200,120 L240,110 L280,90 L320,60 L360,40 L400,20 L400,200 L0,200 Z',
+                line: 'M0,80 L40,90 L80,70 L120,100 L160,140 L200,120 L240,110 L280,90 L320,60 L360,40 L400,20'
+            },
+            '1M': {
+                path: 'M0,180 C50,180 100,100 150,120 S250,150 300,80 S350,20 400,40 L400,200 L0,200 Z',
+                line: 'M0,180 C50,180 100,100 150,120 S250,150 300,80 S350,20 400,40'
+            }
+        };
+
+        function updateChart(period) {
+            // Update buttons
+            document.querySelectorAll('.chart-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'dark:bg-gray-700', 'shadow', 'text-primary-500');
+                btn.classList.add('text-gray-500');
+            });
+            const activeBtn = document.getElementById(`btn-${period}`);
+            activeBtn.classList.add('bg-white', 'dark:bg-gray-700', 'shadow', 'text-primary-500');
+            activeBtn.classList.remove('text-gray-500');
+
+            // Update SVG Path
+            document.getElementById('chart-path').setAttribute('d', chartPaths[period].path);
+            document.getElementById('chart-line').setAttribute('d', chartPaths[period].line);
+        }
+
+        // --- 3. Simulated Live Data (Tickers) ---
+        function simulateTicks() {
+            // Randomly fluctuate BTC and ETH prices
+            const btcElement = document.querySelector('.live-price-btc');
+            const ethElement = document.querySelector('.live-price-eth');
+            
+            setInterval(() => {
+                const isUp = Math.random() > 0.5;
+                const change = Math.floor(Math.random() * 50);
+                let currentBTC = parseInt(btcElement.innerText.replace(/[$,]/g, ''));
+                
+                currentBTC = isUp ? currentBTC + change : currentBTC - change;
+                btcElement.innerText = '$' + currentBTC.toLocaleString();
+                
+                // Add flash effect
+                btcElement.classList.remove('flash-up', 'flash-down');
+                void btcElement.offsetWidth; // trigger reflow
+                btcElement.classList.add(isUp ? 'flash-up' : 'flash-down');
+
+            }, 3000); // Update every 3 seconds
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            simulateTicks();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天盾防火墙 - 态势感知系统</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- ECharts & World Map -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gray: { 850: '#1f2937', 900: '#111827', 950: '#0B0F19' },
+                        accent: { blue: '#00f2ff', red: '#ff3366', green: '#00ff9d', gold: '#fbbf24' }
+                    },
+                    fontFamily: { mono: ['"Fira Code"', 'monospace'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #111827; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+        .glass-panel {
+            background: rgba(31, 41, 55, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .hidden-section { display: none !important; }
+
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-300 font-sans h-screen overflow-hidden flex">
+
+    <!-- 侧边栏 -->
+    <aside class="w-20 flex flex-col items-center py-8 border-r border-gray-800 bg-gray-900 z-20 flex-shrink-0 hidden md:flex">
+        <!-- Logo -->
+        <div class="mb-10 p-3 rounded-xl bg-accent-blue text-white shadow-lg shadow-accent-blue/30 cursor-pointer hover:rotate-12 transition">
+            <i class="fa-solid fa-shield-halved text-xl"></i>
+        </div>
+
+        <!-- Nav Icons -->
+        <div class="flex flex-col gap-8 w-full items-center">
+            <!-- 全球态势 -->
+            <button onclick="switchTab('global')" id="nav-global" class="p-2 text-accent-blue relative group">
+                <i class="fa-solid fa-earth-asia text-xl"></i>
+                <div class="absolute right-0 top-0 w-1.5 h-1.5 bg-accent-blue rounded-full"></div>
+                <span class="absolute left-14 bg-gray-950 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">全球态势</span>
+            </button>
+            <!-- 数据监控 -->
+            <button onclick="switchTab('monitor')" id="nav-monitor" class="p-2 text-gray-400 hover:text-accent-blue transition group relative">
+                <i class="fa-solid fa-chart-pie text-xl"></i>
+                <span class="absolute left-14 bg-gray-950 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">数据监控</span>
+            </button>
+            <!-- 访问策略 -->
+            <button class="p-2 text-gray-400 hover:text-accent-blue transition group relative">
+                <i class="fa-solid fa-filter text-xl"></i>
+                <span class="absolute left-14 bg-gray-950 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">访问策略</span>
+            </button>
+            <!-- 审计日志 -->
+            <button class="p-2 text-gray-400 hover:text-accent-blue transition group relative">
+                <i class="fa-solid fa-list-ul text-xl"></i>
+                <span class="absolute left-14 bg-gray-950 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">审计日志</span>
+            </button>
+        </div>
+
+        <!-- Bottom Actions -->
+        <div class="mt-auto flex flex-col gap-6 items-center">
+            <button onclick="toggleDarkMode()" class="p-2 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-yellow-300 hover:scale-110 transition">
+                <svg id="sun-icon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <svg id="moon-icon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+            <div class="relative group cursor-pointer">
+                <img src="https://i.pravatar.cc/150?img=11" class="w-10 h-10 rounded-full border-2 border-gray-700 shadow-md" alt="User">
+                <div class="absolute bottom-0 right-0 w-3 h-3 bg-accent-green border-2 border-gray-800 rounded-full"></div>
+                <span class="absolute left-14 bg-gray-950 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-50 pointer-events-none">管理员</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 主内容 -->
+        <main class="flex-1 flex flex-col overflow-hidden relative bg-gray-950 dark:bg-dark-bg">
+        
+        <!-- Header -->
+        <header class="px-8 py-6 flex justify-between items-center shrink-0 z-10">
+            <div class="flex items-center gap-4">
+                <div class="flex flex-col">
+                    <h1 class="text-2xl font-bold text-white flex items-center gap-2" id="pageTitle">
+                        全球威胁态势感知
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-accent-green/20 text-accent-green">LIVE</span>
+                    </h1>
+                    <span class="text-xs text-gray-400">Welcome back, Admin</span>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <button class="px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 rounded-lg transition">设置</button>
+                <button class="px-6 py-2 bg-accent-blue hover:bg-accent-blue/80 text-white rounded-full font-medium shadow-lg shadow-accent-blue/30 transition text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i>
+                    导出报告
+                </button>
+            </div>
+        </header>
+
+        <!-- 内容区域 -->
+            <div class="flex-1 overflow-hidden relative p-4 md:p-6">
+                <!-- 概览卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                    <!-- 攻击总数卡片 -->
+                    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h3 class="text-gray-400 text-sm font-medium">今日攻击总数</h3>
+                                <p class="text-2xl font-bold text-white">4,583</p>
+                            </div>
+                            <div class="w-10 h-10 rounded-lg bg-accent-blue/20 flex items-center justify-center">
+                                <i class="fa-solid fa-shield-halved text-accent-blue"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-green-500 text-sm font-medium">+24.8%</span>
+                            <span class="text-gray-400 text-xs">较昨日</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 拦截流量卡片 -->
+                    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h3 class="text-gray-400 text-sm font-medium">拦截流量</h3>
+                                <p class="text-2xl font-bold text-white">12.7 GB</p>
+                            </div>
+                            <div class="w-10 h-10 rounded-lg bg-accent-red/20 flex items-center justify-center">
+                                <i class="fa-solid fa-ban text-accent-red"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-green-500 text-sm font-medium">+18.3%</span>
+                            <span class="text-gray-400 text-xs">较昨日</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 当前活跃攻击卡片 -->
+                    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h3 class="text-gray-400 text-sm font-medium">当前活跃攻击</h3>
+                                <p class="text-2xl font-bold text-white">147</p>
+                            </div>
+                            <div class="w-10 h-10 rounded-lg bg-accent-yellow/20 flex items-center justify-center">
+                                <i class="fa-solid fa-triangle-exclamation text-accent-yellow"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-red-500 text-sm font-medium">+5.2%</span>
+                            <span class="text-gray-400 text-xs">较昨日</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 攻击源国家卡片 -->
+                    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h3 class="text-gray-400 text-sm font-medium">攻击源国家</h3>
+                                <p class="text-2xl font-bold text-white">24</p>
+                            </div>
+                            <div class="w-10 h-10 rounded-lg bg-accent-purple/20 flex items-center justify-center">
+                                <i class="fa-solid fa-globe text-accent-purple"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-green-500 text-sm font-medium">+2</span>
+                            <span class="text-gray-400 text-xs">新增</span>
+                        </div>
+                    </div>
+                </div>
+            
+            <!-- View 1: 全球态势 -->
+            <div id="view-global" class="w-full h-full overflow-y-auto pr-1 pb-10">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <!-- 左侧地图 -->
+                    <div class="bg-gray-900 border border-gray-800 col-span-1 lg:col-span-2 rounded-2xl overflow-hidden">
+                        <div class="p-6 border-b border-gray-800">
+                            <h3 class="font-medium text-white text-lg flex items-center"><i class="fa-solid fa-globe text-accent-blue mr-2"></i>全球态势</h3>
+                        </div>
+                        <div class="h-[400px] relative">
+                            <!-- 图例 Legend -->
+                            <div class="absolute top-4 left-4 z-10 bg-gray-950/80 px-3 py-2 rounded border border-gray-700 pointer-events-none backdrop-blur-sm">
+                                <div class="text-xs text-gray-400 uppercase tracking-widest mb-1">Legend</div>
+                                <div class="flex flex-col gap-1 text-xs">
+                                    <!-- 这里的颜色改为白色 -->
+                                    <span class="flex items-center"><span class="w-2 h-2 rounded-full bg-white mr-2 animate-pulse"></span>防护中心 (Server)</span>
+                                    <span class="flex items-center"><span class="w-2 h-2 rounded-full bg-accent-red mr-2"></span>高危攻击源</span>
+                                    <span class="flex items-center"><span class="w-2 h-2 rounded-full bg-accent-blue mr-2"></span>普通流量源</span>
+                                </div>
+                            </div>
+                            <div id="worldMap" class="w-full h-full"></div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧日志 -->
+                    <div class="bg-gray-900 border border-gray-800 rounded-2xl flex flex-col order-1 md:order-2 h-1/3 md:h-full overflow-hidden">
+                        <div class="p-6 border-b border-gray-800 flex justify-between items-center shrink-0">
+                            <h3 class="font-medium text-white text-lg"><i class="fa-solid fa-tower-broadcast text-accent-red mr-2"></i>实时拦截</h3>
+                            <span class="text-sm bg-red-900/40 text-red-400 px-3 py-1 rounded-full border border-red-900">LIVE</span>
+                        </div>
+                        <div class="flex-1 overflow-y-auto relative p-4">
+                            <table class="w-full text-left text-sm font-mono">
+                                <tbody id="logTableBody" class="divide-y divide-gray-800/50"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- View 2: 数据监控 -->
+            <div id="view-monitor" class="hidden-section w-full h-full overflow-y-auto pr-1 pb-10">
+                <!-- 这里将使用已在顶部添加的概览卡片，不再重复 -->
+                <!-- 图表区域 -->
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-6">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-white font-medium text-lg flex items-center"><i class="fa-solid fa-wave-square text-accent-blue mr-2"></i> 流量趋势</h3>
+                            <div class="flex gap-2">
+                                <button class="text-sm text-gray-400 hover:text-white px-4 py-2 rounded-full bg-gray-800 hover:bg-gray-700 transition-colors">实时</button>
+                                <button class="text-sm text-gray-400 hover:text-white px-4 py-2 rounded-full bg-gray-800 hover:bg-gray-700 transition-colors">小时</button>
+                                <button class="text-sm text-gray-400 hover:text-white px-4 py-2 rounded-full bg-gray-800 hover:bg-gray-700 transition-colors">天</button>
+                            </div>
+                        </div>
+                        <div class="relative flex-1 w-full min-h-0 h-[300px]"><canvas id="trafficChart"></canvas></div>
+                    </div>
+                    <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-white font-medium text-lg flex items-center"><i class="fa-solid fa-chart-pie text-purple-500 mr-2"></i> 攻击分布</h3>
+                            <button class="text-sm text-gray-400 hover:text-white px-4 py-2 rounded-full bg-gray-800 hover:bg-gray-700 transition-colors">详情</button>
+                        </div>
+                        <div class="relative flex-1 w-full min-h-0 h-[300px]"><canvas id="threatDoughnut"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 右侧信息边栏 -->
+    <aside class="w-80 bg-gray-900 dark:bg-dark-card border-l border-gray-800 dark:border-dark-border overflow-y-auto hidden xl:block p-8">
+        
+        <!-- Top Movers / 热门威胁 -->
+        <div class="mb-10">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-lg font-bold text-white">热门威胁</h2>
+                <a href="#" class="text-[10px] font-bold text-gray-400 uppercase hover:text-accent-blue">查看全部</a>
+            </div>
+            
+            <div class="space-y-4">
+                <!-- 威胁 1 -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-gray-800 p-1">
+                            <i class="fa-solid fa-shield-halved text-accent-red w-full h-full flex items-center justify-center"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-white">DDoS 攻击</h4>
+                            <p class="text-xs text-gray-400">分布式拒绝服务</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm font-bold text-red-500">+15.8%</div>
+                        <div class="text-[10px] text-gray-400">8,234 次</div>
+                    </div>
+                </div>
+                <!-- 威胁 2 -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-gray-800 p-1">
+                            <i class="fa-solid fa-code-branch text-accent-blue w-full h-full flex items-center justify-center"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-white">SQL 注入</h4>
+                            <p class="text-xs text-gray-400">数据库攻击</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm font-bold text-red-500">+9.2%</div>
+                        <div class="text-[10px] text-gray-400">3,127 次</div>
+                    </div>
+                </div>
+                 <!-- 威胁 3 -->
+                 <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-gray-800 p-1">
+                            <i class="fa-solid fa-virus text-purple-500 w-full h-full flex items-center justify-center"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-white">恶意软件</h4>
+                            <p class="text-xs text-gray-400">病毒感染</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm font-bold text-green-500">-3.4%</div>
+                        <div class="text-[10px] text-gray-400">1,562 次</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 快速操作按钮 -->
+             <button class="w-full mt-6 py-3 bg-gray-800 dark:bg-gray-700 text-white rounded-xl text-sm font-bold shadow-lg hover:bg-gray-700 dark:hover:bg-gray-600 transition">
+                查看威胁分析
+            </button>
+        </div>
+
+        <!-- 防御资源分配 (环形图) -->
+        <div>
+            <h2 class="text-lg font-bold text-white mb-6">防御资源分配</h2>
+            
+            <div class="space-y-4">
+                <!-- 统计 1 -->
+                <div class="bg-gray-800 dark:bg-gray-800 p-4 rounded-2xl flex items-center justify-between">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-white">网络防御<br>资源</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="relative w-10 h-10">
+                            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                <path class="text-gray-700 dark:text-gray-700" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"></path>
+                                <path class="text-accent-blue" stroke-dasharray="55, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"></path>
+                            </svg>
+                            <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white">55%</span>
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- 统计 2 -->
+                 <div class="bg-gray-800 dark:bg-gray-800 p-4 rounded-2xl flex items-center justify-between">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-white">应用防御<br>资源</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="relative w-10 h-10">
+                            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                <path class="text-gray-700 dark:text-gray-700" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"></path>
+                                <path class="text-purple-500" stroke-dasharray="30, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"></path>
+                            </svg>
+                            <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white">30%</span>
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- 统计 3 -->
+                 <div class="bg-gray-800 dark:bg-gray-800 p-4 rounded-2xl flex items-center justify-between">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-white">系统监控<br>资源</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="relative w-10 h-10">
+                            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                <path class="text-gray-700 dark:text-gray-700" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"></path>
+                                <path class="text-accent-green" stroke-dasharray="15, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"></path>
+                            </svg>
+                            <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white">15%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        // 深色模式切换功能
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            // 保存用户偏好
+            if (document.documentElement.classList.contains('dark')) {
+                localStorage.setItem('darkMode', 'true');
+            } else {
+                localStorage.setItem('darkMode', 'false');
+            }
+        }
+        
+        // 页面加载时检查深色模式偏好
+        if (localStorage.getItem('darkMode') === 'true' || 
+            (!localStorage.getItem('darkMode') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        }
+        
+        let mapChart = null;
+        let trafficChart = null;
+        let doughnutChart = null;
+
+        // --- 地图配置 ---
+        function initMap() {
+            const dom = document.getElementById('worldMap');
+            if(!dom) return;
+            mapChart = echarts.init(dom);
+            
+            const geoCoordMap = {
+                'Beijing': [116.4074, 39.9042], 
+                'New York': [-74.0059, 40.7128], 'London': [-0.1278, 51.5074], 
+                'Moscow': [37.6173, 55.7558], 'Brasilia': [-47.9292, -15.7801], 
+                'Tokyo': [139.6917, 35.6895], 'Sydney': [151.2093, -33.8688], 
+                'California': [-119.4179, 36.7783]
+            };
+            
+            const serverLoc = { name: 'Beijing', coord: geoCoordMap['Beijing'] };
+
+            const data = [
+                {name: 'New York', value: 90}, {name: 'London', value: 50},
+                {name: 'Moscow', value: 85}, {name: 'Brasilia', value: 30},
+                {name: 'Tokyo', value: 40}, {name: 'California', value: 95}
+            ];
+
+            const convertData = (data) => {
+                const res = [];
+                for(let i=0; i<data.length; i++) {
+                    const geoCoord = geoCoordMap[data[i].name];
+                    if(geoCoord) {
+                        res.push({
+                            coords: [geoCoord, serverLoc.coord], 
+                            value: data[i].value
+                        });
+                    }
+                }
+                return res;
+            };
+
+            const option = {
+                backgroundColor: 'transparent',
+                geo: {
+                    map: 'world', roam: true, zoom: 1.2,
+                    label: { emphasis: { show: false } },
+                    itemStyle: {
+                        normal: { areaColor: '#1f2937', borderColor: '#374151', borderWidth: 1 },
+                        emphasis: { areaColor: '#111827' }
+                    }
+                },
+                series: [
+                    // 1. 飞线 (轨迹)
+                    {
+                        type: 'lines', zlevel: 1,
+                        effect: { show: true, period: 4, trailLength: 0.2, symbolSize: 3, color: '#fff' },
+                        lineStyle: { normal: { width: 0, curveness: 0.2 } },
+                        data: convertData(data)
+                    },
+                    // 2. 飞线 (底色)
+                    {
+                        type: 'lines', zlevel: 1,
+                        effect: { show: false },
+                        lineStyle: { normal: { width: 1, opacity: 0.15, curveness: 0.2 } },
+                        data: convertData(data).map(i => ({
+                            coords: i.coords,
+                            lineStyle: { color: i.value > 80 ? '#ff3366' : '#00f2ff' } 
+                        }))
+                    },
+                    // 3. 攻击源点 (红色/蓝色涟漪)
+                    {
+                        type: 'effectScatter', coordinateSystem: 'geo', zlevel: 2,
+                        rippleEffect: { brushType: 'stroke' },
+                        label: { show: true, position: 'right', formatter: '{b}', fontSize: 9, color: '#aaa' },
+                        symbolSize: 6,
+                        itemStyle: { color: (p) => p.data.risk > 80 ? '#ff3366' : '#00f2ff' },
+                        data: data.map(item => ({
+                            name: item.name, 
+                            value: geoCoordMap[item.name],
+                            risk: item.value
+                        }))
+                    },
+                    // ==========================================
+                    // 4. 服务器节点 (白色高亮，大小与源点一致)
+                    // ==========================================
+                    {
+                        name: 'Server Node',
+                        type: 'effectScatter',
+                        coordinateSystem: 'geo',
+                        zlevel: 3,
+                        rippleEffect: { 
+                            brushType: 'fill', 
+                            scale: 4,          // 略微调整波纹
+                            period: 2
+                        },
+                        symbol: 'circle',
+                        symbolSize: 6,         // 关键修改：大小改为 6 (原为15)，与源点一致
+                        label: { 
+                            show: true, 
+                            position: 'bottom', 
+                            formatter: '防护中心 (LOCAL)', 
+                            fontWeight: 'bold',
+                            fontSize: 12,
+                            color: '#ffffff', // 关键修改：文字改为白色
+                            offset: [0, 5]
+                        },
+                        itemStyle: {
+                            color: '#ffffff', // 关键修改：圆点改为白色
+                            shadowBlur: 10,
+                            shadowColor: '#ffffff'
+                        },
+                        data: [{
+                            name: '防护中心',
+                            value: serverLoc.coord
+                        }]
+                    }
+                ]
+            };
+            mapChart.setOption(option);
+        }
+
+        function initCharts() {
+            const ctxTraffic = document.getElementById('trafficChart').getContext('2d');
+            const grad = ctxTraffic.createLinearGradient(0,0,0,300);
+            grad.addColorStop(0, 'rgba(0, 242, 255, 0.3)');
+            grad.addColorStop(1, 'rgba(0, 242, 255, 0)');
+
+            trafficChart = new Chart(ctxTraffic, {
+                type: 'line',
+                data: {
+                    labels: Array(20).fill(''),
+                    datasets: [{
+                        label: 'Traffic',
+                        data: Array(20).fill(0).map(()=>Math.random()*50+20),
+                        borderColor: '#00f2ff', backgroundColor: grad,
+                        fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: { border: {display: false}, grid: {color: '#374151'}, ticks: {display: false} }
+                    }
+                }
+            });
+
+            const ctxPie = document.getElementById('threatDoughnut').getContext('2d');
+            doughnutChart = new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: ['SQL', 'XSS', 'DDoS', 'Other'],
+                    datasets: [{
+                        data: [30, 20, 40, 10],
+                        backgroundColor: ['#ef4444', '#f97316', '#a855f7', '#3b82f6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'right', labels: {color: '#9ca3af', boxWidth: 10} } },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        function switchTab(tab) {
+            const viewGlobal = document.getElementById('view-global');
+            const viewMonitor = document.getElementById('view-monitor');
+            const title = document.getElementById('pageTitle');
+            
+            // 更新导航按钮状态
+            document.querySelectorAll('aside button[id^="nav-"]').forEach(el => {
+                el.classList.remove('text-accent-blue');
+                el.classList.add('text-gray-400');
+                
+                // 移除所有活动指示器
+                const indicator = el.querySelector('.absolute.right-0.top-0');
+                if (indicator) {
+                    indicator.remove();
+                }
+            });
+            
+            // 设置当前活动导航
+            const activeNav = document.getElementById('nav-'+tab);
+            activeNav.classList.remove('text-gray-400');
+            activeNav.classList.add('text-accent-blue');
+            
+            // 添加活动指示器
+            if (!activeNav.querySelector('.absolute.right-0.top-0')) {
+                const indicator = document.createElement('div');
+                indicator.className = 'absolute right-0 top-0 w-1.5 h-1.5 bg-accent-blue rounded-full';
+                activeNav.appendChild(indicator);
+            }
+
+            if(tab === 'global') {
+                viewGlobal.classList.remove('hidden-section');
+                viewMonitor.classList.add('hidden-section');
+                title.innerText = '全球威胁态势感知';
+                setTimeout(() => mapChart && mapChart.resize(), 50);
+            } else {
+                viewGlobal.classList.add('hidden-section');
+                viewMonitor.classList.remove('hidden-section');
+                title.innerText = '数据流量与性能监控';
+                setTimeout(() => {
+                    if(trafficChart) trafficChart.resize();
+                    if(doughnutChart) doughnutChart.resize();
+                }, 50);
+            }
+        }
+
+        function simulateData() {
+            const tbody = document.getElementById('logTableBody');
+            const ips = ['202.1.1.5', '192.168.1.1', '10.0.0.5', '45.33.2.1'];
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="py-2 px-3 border-b border-gray-800/50">
+                    <div class="text-accent-blue font-bold">${ips[Math.floor(Math.random()*4)]}</div>
+                    <div class="text-[10px] text-gray-500">Beijing, CN</div>
+                </td>
+                <td class="py-2 px-3 border-b border-gray-800/50 text-right">
+                    <div class="text-[10px] bg-gray-800 px-1 rounded inline text-gray-300">SQL_Inj</div>
+                    <div class="text-[10px] text-gray-500 mt-0.5">${new Date().toLocaleTimeString('zh-CN',{hour12:false})}</div>
+                </td>
+            `;
+            tbody.prepend(tr);
+            if(tbody.children.length > 8) tbody.removeChild(tbody.lastChild);
+
+            if(trafficChart) {
+                const data = trafficChart.data.datasets[0].data;
+                data.push(Math.random() * 50 + 20);
+                data.shift();
+                trafficChart.update('none');
+            }
+            document.getElementById('bwIn').innerText = Math.floor(Math.random()*100 + 400);
+        }
+
+        window.onload = function() {
+            initMap();
+            initCharts();
+            switchTab('global');
+            setInterval(simulateData, 1500);
+            
+            // 在页面上显示系统状态和时间信息
+            const showSystemInfo = () => {
+                // 可以选择添加到页面的某个位置，如状态栏或控制台
+                console.log('系统时间:', new Date().toLocaleString());
+            };
+            
+            setInterval(showSystemInfo, 60000); // 每分钟更新一次
+            showSystemInfo(); // 初始调用
+            
+            window.addEventListener('resize', () => {
+                mapChart && mapChart.resize();
+                trafficChart && trafficChart.resize();
+                doughnutChart && doughnutChart.resize();
+            });
+        };
+    </script>
+</body>
+</html>
